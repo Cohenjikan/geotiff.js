@@ -50,6 +50,19 @@ function lerp(v0, v1, t) {
 }
 
 /**
+ * Map an output index to its position in the input. With a no-data value the index is
+ * multiplied first, so that an exact input position stays exact. Otherwise a tiny weight
+ * on the previous sample could replace a missing one.
+ * @param {number} index
+ * @param {number} inSize
+ * @param {number} outSize
+ * @param {number|null} noData
+ */
+function inputPosition(index, inSize, outSize, noData) {
+  return noData === null ? (inSize / outSize) * index : (index * inSize) / outSize;
+}
+
+/**
  * @param {number} ll
  * @param {number} hl
  * @param {number} lh
@@ -99,20 +112,17 @@ function bilinear(ll, hl, lh, hh, tx, ty, noData) {
  * @returns {import("./geotiff.js").TypedArray[]} The resampled rasters
  */
 export function resampleBilinear(valueArrays, inWidth, inHeight, outWidth, outHeight, noData = null) {
-  const relX = inWidth / outWidth;
-  const relY = inHeight / outHeight;
-
   return valueArrays.map((array) => {
     const missing = noData !== null && array instanceof Float32Array ? Math.fround(noData) : noData;
     const newArray = copyNewSize(array, outWidth, outHeight);
     for (let y = 0; y < outHeight; ++y) {
-      const rawY = relY * y;
+      const rawY = inputPosition(y, inHeight, outHeight, noData);
 
       const yl = Math.floor(rawY);
       const yh = Math.min(Math.ceil(rawY), (inHeight - 1));
 
       for (let x = 0; x < outWidth; ++x) {
-        const rawX = relX * x;
+        const rawX = inputPosition(x, inWidth, outWidth, noData);
         const tx = rawX % 1;
 
         const xl = Math.floor(rawX);
@@ -198,18 +208,16 @@ export function resampleNearestInterleaved(
  */
 export function resampleBilinearInterleaved(
   valueArray, inWidth, inHeight, outWidth, outHeight, samples, noData = null) {
-  const relX = inWidth / outWidth;
-  const relY = inHeight / outHeight;
   const missing = noData !== null && valueArray instanceof Float32Array ? Math.fround(noData) : noData;
   const newArray = copyNewSize(valueArray, outWidth, outHeight, samples);
   for (let y = 0; y < outHeight; ++y) {
-    const rawY = relY * y;
+    const rawY = inputPosition(y, inHeight, outHeight, noData);
 
     const yl = Math.floor(rawY);
     const yh = Math.min(Math.ceil(rawY), (inHeight - 1));
 
     for (let x = 0; x < outWidth; ++x) {
-      const rawX = relX * x;
+      const rawX = inputPosition(x, inWidth, outWidth, noData);
       const tx = rawX % 1;
 
       const xl = Math.floor(rawX);

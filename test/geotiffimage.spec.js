@@ -67,6 +67,18 @@ describe('GeoTIFFImage bilinear resampling', () => {
       }
     }
   });
+
+  it('should keep no-data samples at an exact input position', async () => {
+    const values = new Uint8Array(30);
+    values[14] = 99;
+    for (const [width, height, outWidth, outHeight] of [[30, 1, 22, 1], [1, 30, 1, 22]]) {
+      const tiff = await fromArrayBuffer(await writeArrayBuffer(values, { width, height, GDAL_NODATA: '0' }));
+      const options = { width: outWidth, height: outHeight, resampleMethod: 'bilinear' };
+      // (30 / 22) * 11 is 14.999999999999998, but the sample at 15 is missing
+      expect((await tiff.readRasters(options))[0][11]).to.equal(0);
+      expect((await tiff.readRasters({ ...options, interleave: true }))[11]).to.equal(0);
+    }
+  });
 });
 
 describe('GeoTIFFImage georeferencing', () => {
